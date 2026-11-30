@@ -5,20 +5,29 @@ Keep this blueprint and the official `Dokploy/templates:canary` catalog entry in
 
 ## Reviewed baseline
 
-Reviewed on **16 November 2026** for the first-party image.
+Reviewed on **30 November 2026** for the first-party image.
 
 | Component | Result |
 | --- | --- |
-| Image | GHCR package `simplarix/dokploy-actions-runner`, tag `2.338.2-node24.22.3-ubuntu-noble-r3` |
-| Multi-architecture index | `sha256:1213cbb5567a6ac138f12bd8a0163b4f73fef95a3ab5d2590bc676c896bed75f` |
+| Image | GHCR package `simplarix/dokploy-actions-runner`, tag `2.338.2-node24.22.3-ubuntu-noble-r4` |
+| Multi-architecture index | `sha256:d9e6df72e9b9b7dc0616e61c4a9fb4459f22b1b90d0be0b37986862d1fc817f3` |
 | Runner and default Node | 2.338.2 and 24.22.3 via `externals/node24/bin/node` |
 | Git LFS | 3.8.1 rebuilt from verified upstream source with Go 1.27.4, x/net 0.60.0 and compress 1.20.2 |
 | Bundled npm | 11.21.2, including brace-expansion 5.0.12 and undici 6.29.1 |
 | Runner servicing packages | Official Microsoft WebUtilities and Http.Headers 8.0.34 DLLs with matching dependency manifests |
-| Scanner | Grype 0.121.1, database built 2026-11-16T06:30:54Z |
-| Scanner matches per architecture | 0 Critical, 0 High, 299 Medium, 10 Low, 4 Negligible, 0 Unknown. No matches for the default Node 24.22.3 binary. |
+| Scanner | Grype 0.121.1, database built 2026-11-30T06:29:54Z |
+| Scanner matches per architecture | 0 Critical, 0 High, 291 Medium, 10 Low, 4 Negligible, 0 Unknown. No matches for the default Node 24.22.3 binary. |
 
-The security rebuild removes the previous Critical
+Revision `r4` incorporates the Dependabot Ubuntu 24.04 and Go 1.27.4 digest
+updates from [#13](https://github.com/Simplarix/dokploy-actions-runner/pull/13)
+and [#14](https://github.com/Simplarix/dokploy-actions-runner/pull/14), plus current
+Ubuntu packages. The exact published manifests passed the
+[native AMD64/ARM64 scans](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/46384914655).
+Both architecture manifests match the builds used for the local lifecycle,
+tool and real-job tests. Full scan reports and runtime inventories are retained in
+the [v0.3.2 release](https://github.com/Simplarix/dokploy-actions-runner/releases/tag/v0.3.2).
+
+The inherited v0.3.1 security rebuild removes the previous Critical
 [GO-2026-6612](https://pkg.go.dev/vuln/GO-2026-6612) match and all twelve High
 matches without suppressions. It patches Git LFS's Go dependencies, npm's bundled
 dependencies and the runner's .NET 8 servicing packages, and installs available
@@ -35,15 +44,19 @@ limits, and review new npm releases. This is a documented residual risk, not a
 scanner exclusion or a claim that the image has no vulnerabilities.
 
 Native AMD64/ARM64 offline and inventory CI passed in the
-[validation workflow](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/43962706928).
-Real GitHub jobs passed [before](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/43963237738)
-and [after restart](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/43963473783).
+[validation workflow](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/46383282832).
+Real GitHub jobs passed [before](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/46384255444)
+and [after restart](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/46384475407).
 Those runs tested repository registration, Node24 main/post handlers, a legacy
 Node20 declaration routed to Node24, internal hashFiles, setup-node and graceful
-deregistration on native ARM64 and emulated AMD64 in Docker Desktop. Org
-registration in the Default group, native AMD64 application jobs, graceful
-removal and Stop/Deploy were also exercised in Dokploy. The application pilot
-uses setup-node to select its own build runtime.
+deregistration on native ARM64 and emulated AMD64 in Docker Desktop. The
+[catalog PR preview](https://github.com/Dokploy/templates/pull/1434) serves Compose
+and TOML files identical to this blueprint; its Base64 payload imported successfully
+into a disposable Dokploy Compose service, which was then removed. The preview
+import did not deploy a runner. Org registration in the Default group, native
+AMD64 application jobs and Dokploy Stop/Deploy were exercised for v0.3.1 and
+were not repeated for this image-only refresh. Existing production services
+were not changed. The application pilot uses setup-node for its build runtime.
 
 The earlier third-party image review and scans are in the
 [v0.2.0 release](https://github.com/Simplarix/dokploy-actions-runner/releases/tag/v0.2.0).

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.2 — 30 November 2026
+
+- Rebuilds the runner image with the reviewed Ubuntu 24.04 and Go 1.27.4
+  digest updates from Dependabot, including current Ubuntu package updates.
+- Publishes image revision `r4` for AMD64 and ARM64 and updates the Dokploy
+  blueprint pin and metadata. Existing deployments require recreation.
+
 ## v0.3.1 — 16 November 2026
 
 - Patches the documented Critical and twelve High image findings in Git LFS,
