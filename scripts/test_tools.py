@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """Exercise patched tools offline, including a real Git LFS clean/smudge round trip."""
 import argparse
+from pathlib import Path
+import re
 import subprocess
 
+DOCKERFILE = Path(__file__).resolve().parents[1] / 'image' / 'Dockerfile'
+GO_BUILD_IMAGE = re.compile(
+    r'^FROM --platform=\$BUILDPLATFORM golang:(\d+\.\d+\.\d+)-[^\s@]+@sha256:[0-9a-f]{64} AS git-lfs$',
+    re.MULTILINE,
+)
+
 PROBE = r'''
-import hashlib, json, pathlib, subprocess, tempfile
+import hashlib, json, pathlib, subprocess, sys, tempfile
 
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, capture_output=True, **kwargs).stdout
 
 assert run('npm', '--version', text=True).strip() == '11.21.2'
 lfs = run('git-lfs', 'version', text=True).strip()
-assert 'git-lfs/3.8.1 (Simplarix; linux ' in lfs and 'go 1.27.4' in lfs, lfs
+assert lfs == f'git-lfs/3.8.1 (Simplarix; linux {sys.argv[1]}; go {sys.argv[2]})', lfs
 bin_dir = pathlib.Path('/actions-runner/bin')
 for manifest in bin_dir.glob('*.deps.json'):
     data = json.loads(manifest.read_text())
@@ -47,11 +55,16 @@ def main():
     parser.add_argument('--platform', required=True, choices=['linux/amd64', 'linux/arm64'])
     parser.add_argument('--image', required=True)
     args = parser.parse_args()
+    build_image = GO_BUILD_IMAGE.search(DOCKERFILE.read_text())
+    if build_image is None:
+        parser.error('Could not read the pinned Go version for the git-lfs Dockerfile stage')
+    _, arch = args.platform.split('/')
     subprocess.run(['docker', 'run', '--rm', '--pull', 'never', '--platform', args.platform,
                     '--network', 'none', '--read-only', '--user', 'runner', '--cap-drop', 'ALL',
                     '--security-opt', 'no-new-privileges:true', '--memory', '512m', '--cpus', '2',
                     '--pids-limit', '64', '--tmpfs', '/tmp:rw,nosuid,nodev,size=64m,mode=1777',
-                    '--env', 'HOME=/tmp', '--entrypoint', 'python3', '-i', args.image, '-'],
+                    '--env', 'HOME=/tmp', '--entrypoint', 'python3', '-i', args.image, '-',
+                    arch, build_image[1]],
                    input=PROBE, text=True, check=True, timeout=120)
 
 
