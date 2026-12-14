@@ -1,7 +1,7 @@
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS base
 
 # Cross-compile the upstream source with locked, patched Go dependencies.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS git-lfs
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS git-lfs
 ARG TARGETARCH
 WORKDIR /src
 ADD --checksum=sha256:6ab3e7ffa03014f3ca574f06c1df835ccf9e8c079a3c5c1134b95bdff9c106c0 https://codeload.github.com/git-lfs/git-lfs/tar.gz/refs/tags/v3.8.1 /tmp/source.tar.gz
