@@ -65,8 +65,8 @@ with tempfile.TemporaryDirectory() as temp:
     source = root / 'smoke-package'
     source.mkdir()
 
-    def npm_run(*args, cwd=source):
-        return run('npm', *args, '--offline', '--no-audit', '--no-fund', cwd=cwd, text=True)
+    def npm_run(*args, cwd=source, **kwargs):
+        return run('npm', *args, '--offline', '--no-audit', '--no-fund', cwd=cwd, text=True, **kwargs)
 
     manifest_path = source / 'package.json'
     npm_run('init', '--yes')
@@ -74,11 +74,15 @@ with tempfile.TemporaryDirectory() as temp:
     assert manifest['name'] == 'smoke-package'
 
     template = root / 'init.cjs'
-    template.write_text("exports.description = async () => require('./description.cjs')\n")
+    template.write_text(
+        "exports.description = async () => require('./description.cjs')\n"
+        "exports.keywords = prompt('keyword', value => [value])\n"
+    )
     (root / 'description.cjs').write_text("module.exports = 'local init template'\n")
-    npm_run('init', '--yes', '--init-module', str(template))
+    npm_run('init', '--yes', '--init-module', str(template), input='fixture-keyword\n')
     manifest = json.loads(manifest_path.read_text())
     assert manifest['description'] == 'local init template'
+    assert manifest['keywords'] == ['fixture-keyword']
 
     manifest['bin'] = {'smoke-package': 'cli.js'}
     manifest_path.write_text(json.dumps(manifest))

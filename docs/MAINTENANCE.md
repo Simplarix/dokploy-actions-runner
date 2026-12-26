@@ -5,61 +5,38 @@ Keep this blueprint and the official `Dokploy/templates:canary` catalog entry in
 
 ## Reviewed baseline
 
-Reviewed on **30 November 2026** for the first-party image.
+Reviewed on **26 December 2026** for the first-party image.
 
 | Component | Result |
 | --- | --- |
-| Image | GHCR package `simplarix/dokploy-actions-runner`, tag `2.338.2-node24.22.3-ubuntu-noble-r4` |
-| Multi-architecture index | `sha256:d9e6df72e9b9b7dc0616e61c4a9fb4459f22b1b90d0be0b37986862d1fc817f3` |
-| Runner and default Node | 2.338.2 and 24.22.3 via `externals/node24/bin/node` |
-| Git LFS | 3.8.1 rebuilt from verified upstream source with Go 1.27.4, x/net 0.60.0 and compress 1.20.2 |
-| Bundled npm | 11.21.2, including brace-expansion 5.0.12 and undici 6.29.1 |
-| Runner servicing packages | Official Microsoft WebUtilities and Http.Headers 8.0.34 DLLs with matching dependency manifests |
-| Scanner | Grype 0.121.1, database built 2026-11-30T06:29:54Z |
-| Scanner matches per architecture | 0 Critical, 0 High, 291 Medium, 10 Low, 4 Negligible, 0 Unknown. No matches for the default Node 24.22.3 binary. |
+| Image | GHCR package `simplarix/dokploy-actions-runner`, tag `2.339.1-node24.24.0-ubuntu-noble-r1` |
+| Multi-architecture index | `sha256:550e7c5b870756b02473e488b7ccfc452e5574848eaaec6d8d20211cb733681c` |
+| Runner and default Node | 2.339.1 and 24.24.0 via `externals/node24/bin/node` |
+| Git LFS | 3.8.1 rebuilt from verified upstream source with Go 1.27.5, x/net 0.64.0 and compress 1.20.2 |
+| Bundled npm | 11.21.3 with tar 8.2.1 and a fixed-context loader for npm init templates |
+| Runner servicing packages | Upstream WebUtilities and Http.Headers 8.0.34 and System.Text.Json and Bcl.Cryptography 10.0.16 |
+| Scanner | Grype 0.121.1, database built 2026-12-26T06:18:44Z |
+| Scanner matches per architecture | 0 Critical, 0 High, 102 Medium, 9 Low, 2 Negligible. No matches for the Node 24.24.0 binary. |
 
-Revision `r4` incorporates the Dependabot Ubuntu 24.04 and Go 1.27.4 digest
-updates from [#13](https://github.com/Simplarix/dokploy-actions-runner/pull/13)
-and [#14](https://github.com/Simplarix/dokploy-actions-runner/pull/14), plus current
-Ubuntu packages. The exact published manifests passed the
-[native AMD64/ARM64 scans](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/46384914655).
-Both architecture manifests match the builds used for the local lifecycle,
-tool and real-job tests. Full scan reports and runtime inventories are retained in
-the [v0.3.2 release](https://github.com/Simplarix/dokploy-actions-runner/releases/tag/v0.3.2).
+This revision includes the Dependabot [Go digest](https://github.com/Simplarix/dokploy-actions-runner/pull/20)
+and [Ubuntu digest](https://github.com/Simplarix/dokploy-actions-runner/pull/21) updates.
+The [release PR](https://github.com/Simplarix/dokploy-actions-runner/pull/23)
+updates the Runner and Node security baseline and replaces the affected npm
+archive and template code. The same Grype database reported 57 High matches
+per architecture in the [previous pinned image](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/51960714516).
+The complete scan reports, runtime inventories and registry verification are
+retained in the [v0.3.3 release](https://github.com/Simplarix/dokploy-actions-runner/releases/tag/v0.3.3).
 
-The inherited v0.3.1 security rebuild removes the previous Critical
-[GO-2026-6612](https://pkg.go.dev/vuln/GO-2026-6612) match and all twelve High
-matches without suppressions. It patches Git LFS's Go dependencies, npm's bundled
-dependencies and the runner's .NET 8 servicing packages, and installs available
-Ubuntu package updates. Runner Core and the embedded Node binary remain unchanged.
+Native AMD64 and ARM64 CI exercised the offline runner lifecycle, npm, Git LFS
+and runtime inventory. Real GitHub jobs passed locally [before restart](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/51970841469)
+and [after restart](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/51970955247)
+on native ARM64 and emulated AMD64. Those jobs covered repository registration,
+Node24 main/post handlers, a legacy Node20 action, internal hashFiles and
+setup-node. Both temporary runners deregistered and were removed.
 
-Remaining findings are retained in full in the release artifacts. Most are
-Ubuntu packages without a fix in the configured repositories. Two Medium npm
-matches remain: [glob cancellation](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)
-and [minimatch pattern amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-Their published fixes require new library major versions, outside npm 11's
-dependency ranges; even the reviewed npm 12.2.2 archive contains the affected
-versions. Keep workflows and glob inputs trusted, set job timeouts/resource
-limits, and review new npm releases. This is a documented residual risk, not a
-scanner exclusion or a claim that the image has no vulnerabilities.
-
-Native AMD64/ARM64 offline and inventory CI passed in the
-[validation workflow](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/46383282832).
-Real GitHub jobs passed [before](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/46384255444)
-and [after restart](https://github.com/Simplarix/dokploy-actions-runner/actions/runs/46384475407).
-Those runs tested repository registration, Node24 main/post handlers, a legacy
-Node20 declaration routed to Node24, internal hashFiles, setup-node and graceful
-deregistration on native ARM64 and emulated AMD64 in Docker Desktop. The
-[catalog PR preview](https://github.com/Dokploy/templates/pull/1434) serves Compose
-and TOML files identical to this blueprint; its Base64 payload imported successfully
-into a disposable Dokploy Compose service, which was then removed. The preview
-import did not deploy a runner. Org registration in the Default group, native
-AMD64 application jobs and Dokploy Stop/Deploy were exercised for v0.3.1 and
-were not repeated for this image-only refresh. Existing production services
-were not changed. The application pilot uses setup-node for its build runtime.
-
-The earlier third-party image review and scans are in the
-[v0.2.0 release](https://github.com/Simplarix/dokploy-actions-runner/releases/tag/v0.2.0).
+The preceding image baselines and full reports remain available in the
+[v0.3.2 release](https://github.com/Simplarix/dokploy-actions-runner/releases/tag/v0.3.2)
+and [v0.2.0 release](https://github.com/Simplarix/dokploy-actions-runner/releases/tag/v0.2.0).
 
 ## Detect and review updates
 

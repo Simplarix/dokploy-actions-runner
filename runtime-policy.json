@@ -1,12 +1,12 @@
 {
-  "runner": "2.338.2",
-  "default_node": "v24.22.3",
+  "runner": "2.339.1",
+  "default_node": "v24.24.0",
   "platforms": {
     "linux/amd64": {
-      "/actions-runner/externals/node24/bin/node": "v24.22.3"
+      "/actions-runner/externals/node24/bin/node": "v24.24.0"
     },
     "linux/arm64": {
-      "/actions-runner/externals/node24/bin/node": "v24.22.3"
+      "/actions-runner/externals/node24/bin/node": "v24.24.0"
     }
   }
 }
