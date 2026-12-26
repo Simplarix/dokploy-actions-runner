@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.3 — 26 December 2026
+
+- Updates Actions Runner to 2.339.1 and the embedded Node runtime to 24.24.0,
+  including the upstream Node and .NET security fixes.
+- Refreshes Ubuntu 24.04 and rebuilds Git LFS with Go 1.27.5 and x/net 0.64.0.
+- Updates npm to 11.21.3 with tar 8.2.1 and replaces promzard with a loader
+  that binds a fixed set of context names for npm init templates.
+- Pins the refreshed AMD64 and ARM64 image. Recreate existing deployments
+  to use the update.
+
 ## v0.3.2 — 30 November 2026
 
 - Rebuilds the runner image with the reviewed Ubuntu 24.04 and Go 1.27.4

@@ -12,6 +12,26 @@ RUN --network=none CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH GOTOOLCHAIN=local
     go build -mod=readonly -trimpath -buildvcs=false \
     -ldflags="-s -w -X github.com/git-lfs/git-lfs/v3/config.Vendor=Simplarix" -o /git-lfs .
 
+FROM base AS npm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends patch \
+    && rm -rf /var/lib/apt/lists/*
+
+ADD --checksum=sha256:ee5fc68e724c4bdba38db9d96d9c661d4e736e4be7001ae44d2fbbaa52159514 https://registry.npmjs.org/npm/-/npm-11.21.3.tgz /tmp/npm.tar.gz
+ADD --checksum=sha256:ec9d0170c69c3818bb0b3216105076fb4d74bf53de0bc7706b2b31d25d028b76 https://registry.npmjs.org/tar/-/tar-8.2.1.tgz /tmp/tar.tar.gz
+COPY npm-security.patch npm-init-template.cjs /tmp/
+
+RUN --network=none set -eu; \
+    mkdir /npm; \
+    tar -xzf /tmp/npm.tar.gz -C /npm --strip-components=1 --no-same-owner; \
+    cd /npm; \
+    patch --batch --forward --fuzz=0 -p1 < /tmp/npm-security.patch; \
+    install -m 644 /tmp/npm-init-template.cjs node_modules/init-package-json/lib/runner-init-template.cjs; \
+    rm -rf node_modules/promzard node_modules/tar; \
+    mkdir node_modules/tar; \
+    tar -xzf /tmp/tar.tar.gz -C node_modules/tar --strip-components=1 --no-same-owner
+
 FROM base AS downloads
 
 ARG TARGETARCH
@@ -19,18 +39,13 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl python3 xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
-ADD --checksum=sha256:8ad8563b81e71b90ef405b140bccf3ba9b5e7884ab210bd49ee4e2f4bc6f61f5 https://registry.npmjs.org/npm/-/npm-11.21.2.tgz /tmp/npm.tar.gz
-ADD --checksum=sha256:22c33cd4bef2815c086323eaa499068494fe5323859c64f43196fa22df0e1453 https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.webutilities/8.0.34/microsoft.aspnetcore.webutilities.8.0.34.nupkg /tmp/webutilities.nupkg
-ADD --checksum=sha256:8640306430990c01b6647c09cd117f60e3d0a50c54eae08a334eb1682a20def1 https://api.nuget.org/v3-flatcontainer/microsoft.net.http.headers/8.0.34/microsoft.net.http.headers.8.0.34.nupkg /tmp/headers.nupkg
-COPY patch_runner.py /tmp/patch_runner.py
-
 RUN set -eu; \
     case "$TARGETARCH" in \
-      amd64) arch=x64; runner_sha=baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40; node_sha=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb ;; \
-      arm64) arch=arm64; runner_sha=670adb2f268fe21dcbb58b3db0e0aa9d5b3bddfe2c651481336e561ff86de945; node_sha=6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c ;; \
+      amd64) arch=x64; runner_sha=54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f; node_sha=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 ;; \
+      arm64) arch=arm64; runner_sha=e281e58381a03c67a5f4387b0323ac57c879e24872a46e14570b1ef0690f49d0; node_sha=1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31 ;; \
       *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
-    runner=2.338.2; node=24.22.3; \
+    runner=2.339.1; node=24.24.0; \
     curl -fsSL --retry 3 -o /tmp/runner.tar.gz "https://github.com/actions/runner/releases/download/v${runner}/actions-runner-linux-${arch}-${runner}.tar.gz"; \
     curl -fsSL --retry 3 -o /tmp/node.tar.xz "https://nodejs.org/dist/v${node}/node-v${node}-linux-${arch}.tar.xz"; \
     printf '%s  %s\n' "$runner_sha" /tmp/runner.tar.gz "$node_sha" /tmp/node.tar.xz | sha256sum -c -; \
@@ -40,9 +55,6 @@ RUN set -eu; \
     mkdir /actions-runner/externals/node24; \
     tar -xJf /tmp/node.tar.xz -C /actions-runner/externals/node24 --strip-components=1 --no-same-owner; \
     rm -rf /actions-runner/externals/node24/lib/node_modules/npm; \
-    mkdir /actions-runner/externals/node24/lib/node_modules/npm; \
-    tar -xzf /tmp/npm.tar.gz -C /actions-runner/externals/node24/lib/node_modules/npm --strip-components=1 --no-same-owner; \
-    python3 /tmp/patch_runner.py /actions-runner/bin /tmp; \
     printf 'v%s\n' "$node" > /runner-node-version
 
 FROM base
@@ -60,6 +72,7 @@ RUN apt-get update \
     && install -d -o runner -g runner /actions-runner /_work /opt/hostedtoolcache
 
 COPY --from=downloads /actions-runner/ /actions-runner/
+COPY --from=npm /npm/ /actions-runner/externals/node24/lib/node_modules/npm/
 COPY --from=git-lfs /git-lfs /usr/local/bin/git-lfs
 COPY --from=git-lfs /src/LICENSE.md /usr/local/share/doc/git-lfs/LICENSE.md
 COPY --from=downloads /runner-node-version /etc/runner-node-version
