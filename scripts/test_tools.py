@@ -17,17 +17,23 @@ import hashlib, json, pathlib, subprocess, sys, tempfile
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, capture_output=True, **kwargs).stdout
 
-assert run('npm', '--version', text=True).strip() == '11.21.2'
+npm = run('npm', '--version', text=True).strip()
+assert npm == '11.21.3', npm
 lfs = run('git-lfs', 'version', text=True).strip()
 assert lfs == f'git-lfs/3.8.1 (Simplarix; linux {sys.argv[1]}; go {sys.argv[2]})', lfs
 bin_dir = pathlib.Path('/actions-runner/bin')
-for manifest in bin_dir.glob('*.deps.json'):
-    data = json.loads(manifest.read_text())
-    for name in ('Microsoft.AspNetCore.WebUtilities', 'Microsoft.Net.Http.Headers'):
-        keys = [key for key in data['libraries'] if key.startswith(name + '/')]
-        if keys:
-            assert keys == [name + '/8.0.34'], (manifest.name, keys)
-            assert (bin_dir / (name + '.dll')).is_file()
+manifest = bin_dir / 'Runner.Worker.deps.json'
+libraries = json.loads(manifest.read_text())['libraries']
+servicing = {
+    'Microsoft.AspNetCore.WebUtilities': '8.0.34',
+    'Microsoft.Net.Http.Headers': '8.0.34',
+    'Microsoft.Bcl.Cryptography': '10.0.16',
+    'System.Text.Json': '10.0.16',
+}
+for name, version in servicing.items():
+    keys = [key for key in libraries if key.startswith(name + '/')]
+    assert keys == [f'{name}/{version}'], (manifest.name, keys)
+    assert (bin_dir / (name + '.dll')).is_file()
 
 with tempfile.TemporaryDirectory() as temp:
     root = pathlib.Path(temp)
@@ -45,8 +51,8 @@ with tempfile.TemporaryDirectory() as temp:
     sample.unlink()
     git('checkout', '--', 'sample.bin')
     assert sample.read_bytes() == content, 'Git LFS smudge did not restore the original object'
-print(json.dumps({'npm': '11.21.2', 'git_lfs': lfs, 'lfs_round_trip': 'passed',
-                  'runner_servicing_packages': '8.0.34'}))
+print(json.dumps({'npm': npm, 'git_lfs': lfs, 'lfs_round_trip': 'passed',
+                  'runner_servicing_packages': servicing}))
 '''
 
 

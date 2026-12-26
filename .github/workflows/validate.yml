@@ -28,6 +28,8 @@ jobs:
             platform: linux/arm64
     runs-on: ${{ matrix.host }}
     timeout-minutes: 20
+    env:
+      CANDIDATE_IMAGE: dokploy-runner-candidate:2.339.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -39,12 +41,12 @@ jobs:
       - run: python scripts/validate.py
       - run: python -m unittest discover -s tests -v
       - name: Build first-party candidate on native architecture
-        run: docker buildx build --load --platform '${{ matrix.platform }}' --tag dokploy-runner-candidate:2.338.2 image
+        run: docker buildx build --load --platform '${{ matrix.platform }}' --tag "$CANDIDATE_IMAGE" image
       - name: Test candidate lifecycle offline and record the runtime inventory
         run: |
-          python scripts/test_container.py --platform '${{ matrix.platform }}' --candidate-image dokploy-runner-candidate:2.338.2
-          python scripts/test_tools.py --platform '${{ matrix.platform }}' --image dokploy-runner-candidate:2.338.2
-          python scripts/runtime_inventory.py --platform '${{ matrix.platform }}' --image dokploy-runner-candidate:2.338.2
+          python scripts/test_container.py --platform '${{ matrix.platform }}' --candidate-image "$CANDIDATE_IMAGE"
+          python scripts/test_tools.py --platform '${{ matrix.platform }}' --image "$CANDIDATE_IMAGE"
+          python scripts/runtime_inventory.py --platform '${{ matrix.platform }}' --image "$CANDIDATE_IMAGE"
       - name: Test pinned image offline (mock GitHub, no credentials)
         run: python scripts/test_container.py --platform '${{ matrix.platform }}'
       - name: Inventory every shipped Node executable
@@ -58,7 +60,7 @@ jobs:
     runs-on: [self-hosted, linux, '${{ inputs.runner_label }}', '${{ matrix.arch }}']
     timeout-minutes: 10
     env:
-      EXPECTED_NODE_VERSION: '24.22.3'
+      EXPECTED_NODE_VERSION: '24.24.0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +74,7 @@ jobs:
           test -z "${ACCESS_TOKEN:-}"
           test "$(node --version)" = "v${EXPECTED_NODE_VERSION}"
           test "$(command -v node)" = /actions-runner/externals/node24/bin/node
-          test "$(/actions-runner/bin/Runner.Listener --version)" = 2.338.2
+          test "$(/actions-runner/bin/Runner.Listener --version)" = 2.339.1
           test "$(awk '/^CapEff:/ {print $2}' /proc/self/status)" = 0000000000000000
           test "$(awk '/^NoNewPrivs:/ {print $2}' /proc/self/status)" = 1
           printf 'Runner %s; architecture %s; default Node %s\n' "$RUNNER_NAME" "$RUNNER_ARCH" "$(node --version)"

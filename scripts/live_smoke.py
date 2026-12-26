@@ -15,6 +15,8 @@ import time
 import uuid
 from validate import COMPOSE, FIXTURE, INPUTS
 
+CANDIDATE_IMAGE = 'dokploy-runner-candidate:2.339.1'
+
 
 def command(args, **kwargs):
     result = subprocess.run(args, capture_output=True, text=True, timeout=kwargs.pop('timeout', 90), **kwargs)
@@ -53,7 +55,8 @@ def main():
     parser.add_argument('--repo', required=True)
     parser.add_argument('--ref', required=True, help='Reviewed, pushed branch containing validate.yml')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--candidate', action='store_true', help='Use locally built :2.338.2-arm64 and :2.338.2-amd64 candidate images')
+    parser.add_argument('--candidate', action='store_true',
+                        help=f'Use locally built {CANDIDATE_IMAGE}-arm64 and {CANDIDATE_IMAGE}-amd64')
     args = parser.parse_args()
     label = 'runner-smoke-' + uuid.uuid4().hex[:12]
     token = command(['gh', 'auth', 'token'])
@@ -73,7 +76,7 @@ def main():
                 override = Path(directory) / (arch + '.json')
                 service = {'platform': 'linux/' + arch, 'cpus': 2, 'mem_limit': '2g', 'pids_limit': 256}
                 if args.candidate:
-                    service.update(image=f'dokploy-runner-candidate:2.338.2-{arch}', init=True)
+                    service.update(image=f'{CANDIDATE_IMAGE}-{arch}', init=True)
                 override.write_text(json.dumps({'services': {'dokploy-actions-runner': service}}))
                 environment = {key: value for key, value in os.environ.items()
                                if key not in INPUTS and not key.startswith('COMPOSE_')}

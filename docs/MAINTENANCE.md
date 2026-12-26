@@ -92,12 +92,12 @@ The earlier third-party image review and scans are in the
 ## Build and test candidates
 
 `image/Dockerfile` uses digest-pinned Ubuntu 24.04 and Go build images, official
-GitHub Runner/Node archives, the Git LFS source archive, npm and Microsoft NuGet
-archives. Downloads are pinned by SHA-256, and Git LFS dependencies are locked
+GitHub Runner/Node archives, the Git LFS source archive and npm. Downloads are
+pinned by SHA-256, and Git LFS dependencies are locked
 in `image/git-lfs/go.mod` and `go.sum`. The Go compilation itself has networking
-disabled. `image/patch_runner.py` installs the official .NET servicing DLLs and
-updates dependency versions, hashes and file metadata together; it fails if an
-unexpected upstream package version appears. We can rebuild with a newer Node24 or Ubuntu patch set
+disabled. The Runner 2.339.1 archive includes the .NET servicing assemblies
+previously applied locally, and `scripts/test_tools.py` verifies their package
+versions. We can rebuild with a newer Node24 or Ubuntu patch set
 while keeping the reviewed GitHub Runner version. Runner releases still come
 from GitHub. The candidate ships only the Node24 Linux runtime. GitHub routes
 legacy Node20 action declarations to Node24, which the live smoke workflow
@@ -116,7 +116,7 @@ Build and test a local candidate on either native Linux architecture. Set
 
 ```bash
 platform=linux/amd64
-candidate="dokploy-runner-candidate:2.338.2-${platform##*/}"
+candidate="dokploy-runner-candidate:2.339.1-${platform##*/}"
 docker buildx build --load --platform "$platform" -t "$candidate" image
 python scripts/test_container.py --platform "$platform" --candidate-image "$candidate"
 python scripts/test_tools.py --platform "$platform" --image "$candidate"
