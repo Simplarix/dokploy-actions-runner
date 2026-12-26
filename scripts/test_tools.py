@@ -12,10 +12,13 @@ GO_BUILD_IMAGE = re.compile(
 )
 
 PROBE = r'''
-import hashlib, json, pathlib, subprocess, sys, tempfile
+import hashlib, io, json, pathlib, subprocess, sys, tarfile, tempfile
 
 def run(*args, **kwargs):
-    return subprocess.run(args, check=True, capture_output=True, **kwargs).stdout
+    result = subprocess.run(args, capture_output=True, **kwargs)
+    if result.returncode:
+        raise RuntimeError(f'{args[0]} {args[1]} exited {result.returncode}: {result.stderr!r}')
+    return result.stdout
 
 npm = run('npm', '--version', text=True).strip()
 assert npm == '11.21.3', npm
@@ -51,7 +54,72 @@ with tempfile.TemporaryDirectory() as temp:
     sample.unlink()
     git('checkout', '--', 'sample.bin')
     assert sample.read_bytes() == content, 'Git LFS smudge did not restore the original object'
+
+npm_root = pathlib.Path('/actions-runner/externals/node24/lib/node_modules/npm')
+bundled = npm_root / 'node_modules'
+assert json.loads((bundled / 'tar/package.json').read_text())['version'] == '8.2.1'
+assert not (bundled / 'promzard').exists()
+
+with tempfile.TemporaryDirectory() as temp:
+    root = pathlib.Path(temp)
+    source = root / 'smoke-package'
+    source.mkdir()
+
+    def npm_run(*args, cwd=source):
+        return run('npm', *args, '--offline', '--no-audit', '--no-fund', cwd=cwd, text=True)
+
+    manifest_path = source / 'package.json'
+    npm_run('init', '--yes')
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest['name'] == 'smoke-package'
+
+    template = root / 'init.cjs'
+    template.write_text("exports.description = async () => require('./description.cjs')\n")
+    (root / 'description.cjs').write_text("module.exports = 'local init template'\n")
+    npm_run('init', '--yes', '--init-module', str(template))
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest['description'] == 'local init template'
+
+    manifest['bin'] = {'smoke-package': 'cli.js'}
+    manifest_path.write_text(json.dumps(manifest))
+    (source / 'cli.js').write_text("#!/usr/bin/env node\nconsole.log('installed package')\n")
+    readme = source / 'README.md'
+    readme.write_text('first package revision\n')
+    first = json.loads(npm_run('pack', '--json', '--ignore-scripts', '--pack-destination', str(root)))[0]
+    assert {file['path'] for file in first['files']} >= {'cli.js', 'README.md', 'package.json'}
+    archive = root / first['filename']
+
+    manifest['version'] = '2.0.0'
+    manifest_path.write_text(json.dumps(manifest))
+    readme.write_text('second package revision\n')
+    second = json.loads(npm_run('pack', '--json', '--ignore-scripts', '--pack-destination', str(root)))[0]
+    diff = npm_run('diff', '--diff', f'file:{archive}', '--diff', f'file:{root / second["filename"]}')
+    assert '-first package revision' in diff and '+second package revision' in diff, diff
+
+    consumer = root / 'consumer'
+    consumer.mkdir()
+    npm_run('init', '--yes', cwd=consumer)
+    npm_run('install', '--package-lock-only', '--ignore-scripts', str(archive), cwd=consumer)
+    npm_run('ci', '--ignore-scripts', cwd=consumer)
+    installed = consumer / 'node_modules/smoke-package'
+    assert (installed / 'README.md').read_text() == 'first package revision\n'
+    executable = consumer / 'node_modules/.bin/smoke-package'
+    assert executable.stat().st_mode & 0o111, 'npm did not mark the package bin executable'
+    assert run('node', str(executable), text=True).strip() == 'installed package'
+
+    headers = root / 'headers.tgz'
+    with tarfile.open(headers, 'w:gz') as archive_file:
+        content = b'/* test header */\n'
+        header = tarfile.TarInfo('node-v24.24.0/include/node/node.h')
+        header.size = len(content)
+        archive_file.addfile(header, io.BytesIO(content))
+    devdir = root / 'node-gyp'
+    run('node', str(bundled / 'node-gyp/bin/node-gyp.js'), 'install',
+        '--tarball', str(headers), '--devdir', str(devdir))
+    assert (devdir / '24.24.0/include/node/node.h').read_bytes() == content
+
 print(json.dumps({'npm': npm, 'git_lfs': lfs, 'lfs_round_trip': 'passed',
+                  'npm_init_pack_diff_ci_and_node_gyp': 'passed',
                   'runner_servicing_packages': servicing}))
 '''
 

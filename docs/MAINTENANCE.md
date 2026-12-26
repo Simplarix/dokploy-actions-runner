@@ -92,7 +92,7 @@ The earlier third-party image review and scans are in the
 ## Build and test candidates
 
 `image/Dockerfile` uses digest-pinned Ubuntu 24.04 and Go build images, official
-GitHub Runner/Node archives, the Git LFS source archive and npm. Downloads are
+GitHub Runner/Node archives, the Git LFS source archive, npm and node-tar. Downloads are
 pinned by SHA-256, and Git LFS dependencies are locked
 in `image/git-lfs/go.mod` and `go.sum`. The Go compilation itself has networking
 disabled. The Runner 2.339.1 archive includes the .NET servicing assemblies
@@ -102,6 +102,14 @@ while keeping the reviewed GitHub Runner version. Runner releases still come
 from GitHub. The candidate ships only the Node24 Linux runtime. GitHub routes
 legacy Node20 action declarations to Node24, which the live smoke workflow
 checks. Alpine slots are unnecessary for the Ubuntu shell jobs supported here.
+
+The npm build stage replaces the bundled tar with the checksum-pinned tar 8
+release and ports npm's archive consumers in `image/npm-security.patch`. It
+removes promzard and uses a fixed list of context bindings for trusted
+`npm init` modules. Pacote stages the compressed archive on disk until the input
+stream has passed integrity verification. The offline tool check exercises
+`npm init`, `npm pack`, `npm diff`, `npm ci`, and node-gyp. Revisit the patch
+when npm ships the corresponding upstream fixes.
 
 The candidate registers with `--disableupdate` so a GitHub Runner self-update
 cannot overwrite the Node version installed at build time. The image maintainer

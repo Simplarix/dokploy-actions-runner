@@ -1,0 +1,233 @@
+--- a/lib/commands/stage/download.js
++++ b/lib/commands/stage/download.js
+@@ -48,2 +48,3 @@
+-    const stream = tar.t({
+-      onentry (entry) {
++    await tar.list({
++      input: tarballData,
++      async onEntry (entry) {
+@@ -51,7 +52 @@
+-          const chunks = []
+-          entry.on('data', c => chunks.push(c))
+-          entry.on('end', () => {
+-            manifestJson = JSON.parse(Buffer.concat(chunks).toString())
+-          })
+-        } else {
+-          entry.resume()
++          manifestJson = JSON.parse(await entry.text())
+@@ -61,2 +55,0 @@
+-    // node-tar uses Minipass which processes synchronously on .end()
+-    stream.end(tarballData)
+--- a/lib/utils/tar.js
++++ b/lib/utils/tar.js
+@@ -57,2 +57,3 @@
+-  const stream = tar.t({
+-    onentry (entry) {
++  await tar.list({
++    input: tarball,
++    onEntry (entry) {
+@@ -73 +73,0 @@
+-  stream.end(tarball)
+--- a/node_modules/init-package-json/lib/init-package-json.js
++++ b/node_modules/init-package-json/lib/init-package-json.js
+@@ -2 +2 @@
+-const promzard = require('promzard')
++const initTemplate = require('./runner-init-template.cjs')
+@@ -65 +65 @@
+-  const pzData = await promzard(path.resolve(input), {
++  const pzData = await initTemplate(path.resolve(input), {
+@@ -72 +72 @@
+-  }, { backupFile: def })
++  }, def)
+--- a/node_modules/init-package-json/package.json
++++ b/node_modules/init-package-json/package.json
+@@ -25 +24,0 @@
+-    "promzard": "^3.0.1",
+--- a/node_modules/libnpmdiff/lib/tarball.js
++++ b/node_modules/libnpmdiff/lib/tarball.js
+@@ -1,0 +2 @@
++const { buffer } = require('node:stream/consumers')
+@@ -18 +19 @@
+-      tar.c(tarCreateOptions(manifest), files).concat()
++      buffer(tar.create({ ...tarCreateOptions(manifest), strict: true }, files))
+--- a/node_modules/libnpmdiff/lib/untar.js
++++ b/node_modules/libnpmdiff/lib/untar.js
+@@ -10,2 +10,3 @@
+-const untar = ({ files, refs }, { filterFiles, item, prefix }) => {
+-  tar.list({
++const untar = async ({ files, refs }, { filterFiles, item, prefix }) => {
++  await tar.list({
++    input: item,
+@@ -30,19 +31,6 @@
+-      if (
+-        entry.type === 'File' &&
+-        (fileMatch() || folderMatch())
+-      ) {
+-        const key = path.replace(/^[^/]+\/?/, '')
+-        files.add(key)
+-
+-        // should skip reading file when using --name-only option
+-        let content
+-        try {
+-          content = entry.concat()
+-        } catch (e) {
+-          /* istanbul ignore next */
+-          throw Object.assign(
+-            new Error('failed to read files'),
+-            { code: 'EDIFFUNTAR' }
+-          )
+-        }
+-
++      return entry.type === 'File' && (fileMatch() || folderMatch())
++    },
++    async onEntry (entry) {
++      const key = entry.path.replace(/^[^/]+\/?/, '')
++      files.add(key)
++      try {
+@@ -50 +38 @@
+-          content,
++          content: Buffer.from(await entry.arrayBuffer()).toString('utf8'),
+@@ -53 +41,2 @@
+-        return true
++      } catch (cause) {
++        throw Object.assign(new Error('failed to read files', { cause }), { code: 'EDIFFUNTAR' })
+@@ -57,4 +45,0 @@
+-    .on('error', /* istanbul ignore next */ e => {
+-      throw e
+-    })
+-    .end(item)
+@@ -71 +56 @@
+-    untar({
++    await untar({
+@@ -81,9 +65,0 @@
+-  // await to read all content from included files
+-  // TODO this feels like it could be one in one pass instead of three (values, map, forEach)
+-  const allRefs = [...refs.values()]
+-  const contents = await Promise.all(allRefs.map(async ref => ref.content))
+-
+-  contents.forEach((content, index) => {
+-    allRefs[index].content = content.toString('utf8')
+-  })
+-
+--- a/node_modules/libnpmdiff/package.json
++++ b/node_modules/libnpmdiff/package.json
+@@ -57 +57 @@
+-    "tar": "^7.5.1"
++    "tar": "8.2.1"
+--- a/node_modules/node-gyp/lib/install.js
++++ b/node_modules/node-gyp/lib/install.js
+@@ -226,15 +226,15 @@
+-            await pipeline(
+-              res.body,
+-              // content checksum
+-              new ShaSum((_, checksum) => {
+-                const filename = path.basename(release.tarballUrl).trim()
+-                contentShasums[filename] = checksum
+-                log.verbose('content checksum', filename, checksum)
+-              }),
+-              tar.extract({
+-                strip: 1,
+-                cwd: tarExtractDir,
+-                filter: isValid,
+-                onwarn
+-              })
+-            )
++            const file = path.join(tarExtractDir, 'node-headers.tgz')
++            try {
++              await pipeline(
++                res.body,
++                new ShaSum((_, checksum) => {
++                  const filename = path.basename(release.tarballUrl).trim()
++                  contentShasums[filename] = checksum
++                  log.verbose('content checksum', filename, checksum)
++                }),
++                createWriteStream(file, { flags: 'wx', mode: 0o600 })
++              )
++              await tar.extract({ file, strip: 1, cwd: tarExtractDir, filter: isValid, onwarn })
++            } finally {
++              await fs.rm(file, { force: true })
++            }
+--- a/node_modules/node-gyp/package.json
++++ b/node_modules/node-gyp/package.json
+@@ -31 +31 @@
+-    "tar": "^7.5.4",
++    "tar": "8.2.1",
+--- a/node_modules/pacote/lib/dir.js
++++ b/node_modules/pacote/lib/dir.js
+@@ -1,0 +2 @@
++const { Readable } = require('node:stream')
+@@ -81,2 +82,4 @@
+-      .then(files => tar.c(tarCreateOptions(this.package), files)
+-        .on('error', er => stream.emit('error', er)).pipe(stream))
++      .then(files => {
++        const archive = tar.create({ ...tarCreateOptions(this.package), strict: true }, files)
++        Readable.fromWeb(archive).on('error', er => stream.emit('error', er)).pipe(stream)
++      })
+--- a/node_modules/pacote/lib/fetcher.js
++++ b/node_modules/pacote/lib/fetcher.js
+@@ -6,2 +6,5 @@
+-const { basename, dirname } = require('node:path')
+-const { rm, mkdir } = require('node:fs/promises')
++const { basename, dirname, join } = require('node:path')
++const { rm, mkdir, mkdtemp } = require('node:fs/promises')
++const { createWriteStream } = require('node:fs')
++const { tmpdir } = require('node:os')
++const { pipeline } = require('node:stream/promises')
+@@ -384,22 +387,20 @@
+-  #extract (dest, tarball) {
+-    const extractor = tar.x(this.#tarxOptions({ cwd: dest }))
+-    const p = new Promise((resolve, reject) => {
+-      extractor.on('end', () => {
+-        resolve({
+-          resolved: this.resolved,
+-          integrity: this.integrity && String(this.integrity),
+-          from: this.from,
+-        })
+-      })
+-
+-      extractor.on('error', er => {
+-        log.warn('tar', er.message)
+-        log.silly('tar', er)
+-        reject(er)
+-      })
+-
+-      tarball.on('error', er => reject(er))
+-    })
+-
+-    tarball.pipe(extractor)
+-    return p
++  async #extract (dest, tarball) {
++    const temp = await mkdtemp(join(tmpdir(), 'pacote-extract-'))
++    const file = join(temp, 'archive.tgz')
++    try {
++      // Consume the entire integrity-checked stream before extracting anything.
++      // Tar readers may stop at the end marker while the stream still has bytes.
++      await pipeline(tarball, createWriteStream(file, { flags: 'wx', mode: 0o600 }))
++      await tar.extract({ ...this.#tarxOptions({ cwd: dest }), file })
++      return {
++        resolved: this.resolved,
++        integrity: this.integrity && String(this.integrity),
++        from: this.from,
++      }
++    } catch (er) {
++      log.warn('tar', er.message)
++      log.silly('tar', er)
++      throw er
++    } finally {
++      await rm(temp, { recursive: true, force: true })
++    }
+@@ -425 +425,0 @@
+-      noChmod: true,
+@@ -428 +428 @@
+-        if (/Link$/.test(entry.type)) {
++        if (!/^(File|OldFile|ContiguousFile|Directory|GNUDumpDir)$/.test(entry.type)) {
+--- a/node_modules/pacote/package.json
++++ b/node_modules/pacote/package.json
+@@ -65 +65 @@
+-    "tar": "^7.4.3"
++    "tar": "8.2.1"
+--- a/package.json
++++ b/package.json
+@@ -113 +113 @@
+-    "tar": "^7.5.22",
++    "tar": "8.2.1",

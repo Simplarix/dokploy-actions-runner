@@ -12,14 +12,32 @@ RUN --network=none CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH GOTOOLCHAIN=local
     go build -mod=readonly -trimpath -buildvcs=false \
     -ldflags="-s -w -X github.com/git-lfs/git-lfs/v3/config.Vendor=Simplarix" -o /git-lfs .
 
+FROM base AS npm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends patch \
+    && rm -rf /var/lib/apt/lists/*
+
+ADD --checksum=sha256:ee5fc68e724c4bdba38db9d96d9c661d4e736e4be7001ae44d2fbbaa52159514 https://registry.npmjs.org/npm/-/npm-11.21.3.tgz /tmp/npm.tar.gz
+ADD --checksum=sha256:ec9d0170c69c3818bb0b3216105076fb4d74bf53de0bc7706b2b31d25d028b76 https://registry.npmjs.org/tar/-/tar-8.2.1.tgz /tmp/tar.tar.gz
+COPY npm-security.patch npm-init-template.cjs /tmp/
+
+RUN --network=none set -eu; \
+    mkdir /npm; \
+    tar -xzf /tmp/npm.tar.gz -C /npm --strip-components=1 --no-same-owner; \
+    cd /npm; \
+    patch --batch --forward --fuzz=0 -p1 < /tmp/npm-security.patch; \
+    install -m 644 /tmp/npm-init-template.cjs node_modules/init-package-json/lib/runner-init-template.cjs; \
+    rm -rf node_modules/promzard node_modules/tar; \
+    mkdir node_modules/tar; \
+    tar -xzf /tmp/tar.tar.gz -C node_modules/tar --strip-components=1 --no-same-owner
+
 FROM base AS downloads
 
 ARG TARGETARCH
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl python3 xz-utils \
     && rm -rf /var/lib/apt/lists/*
-
-ADD --checksum=sha256:ee5fc68e724c4bdba38db9d96d9c661d4e736e4be7001ae44d2fbbaa52159514 https://registry.npmjs.org/npm/-/npm-11.21.3.tgz /tmp/npm.tar.gz
 
 RUN set -eu; \
     case "$TARGETARCH" in \
@@ -37,8 +55,6 @@ RUN set -eu; \
     mkdir /actions-runner/externals/node24; \
     tar -xJf /tmp/node.tar.xz -C /actions-runner/externals/node24 --strip-components=1 --no-same-owner; \
     rm -rf /actions-runner/externals/node24/lib/node_modules/npm; \
-    mkdir /actions-runner/externals/node24/lib/node_modules/npm; \
-    tar -xzf /tmp/npm.tar.gz -C /actions-runner/externals/node24/lib/node_modules/npm --strip-components=1 --no-same-owner; \
     printf 'v%s\n' "$node" > /runner-node-version
 
 FROM base
@@ -56,6 +72,7 @@ RUN apt-get update \
     && install -d -o runner -g runner /actions-runner /_work /opt/hostedtoolcache
 
 COPY --from=downloads /actions-runner/ /actions-runner/
+COPY --from=npm /npm/ /actions-runner/externals/node24/lib/node_modules/npm/
 COPY --from=git-lfs /git-lfs /usr/local/bin/git-lfs
 COPY --from=git-lfs /src/LICENSE.md /usr/local/share/doc/git-lfs/LICENSE.md
 COPY --from=downloads /runner-node-version /etc/runner-node-version
