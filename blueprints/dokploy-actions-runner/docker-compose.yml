@@ -7,8 +7,25 @@ services:
     init: true
     cap_drop:
       - ALL
-    security_opt:
-      - no-new-privileges:true
+    # Restore Docker's default capability set so passwordless sudo can perform
+    # ordinary in-container administration (for example apt-get) without
+    # privileged mode or host access. no-new-privileges is omitted so sudo's
+    # setuid transition can take effect.
+    cap_add:
+      - AUDIT_WRITE
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - FSETID
+      - KILL
+      - MKNOD
+      - NET_BIND_SERVICE
+      - NET_RAW
+      - SETFCAP
+      - SETGID
+      - SETPCAP
+      - SETUID
+      - SYS_CHROOT
     stop_grace_period: 2m
     # Dokploy's .env supplies interpolation, not automatic container injection.
     # Allowlist inputs explicitly. Never replace this with env_file: .env.

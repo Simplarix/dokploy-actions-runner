@@ -27,6 +27,11 @@ FIXTURE = {
     "RUNNER_GROUP": "Default",
 }
 HANDOFF = "exec /entrypoint.sh ./bin/Runner.Listener run --startuptype service"
+CAPABILITIES = [
+    "AUDIT_WRITE", "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL",
+    "MKNOD", "NET_BIND_SERVICE", "NET_RAW", "SETFCAP", "SETGID", "SETPCAP",
+    "SETUID", "SYS_CHROOT",
+]
 
 
 def load_blueprint():
@@ -83,8 +88,10 @@ def validate_project():
     require(runner.get("init") is True, "Reap orphaned child processes with an init process")
     require(runner.get("user") == "runner", "Runner must run as non-root")
     require(runner.get("cap_drop") == ["ALL"], "Drop all Linux capabilities")
-    require(runner.get("security_opt") == ["no-new-privileges:true"],
-            "Privilege escalation must be disabled")
+    require(runner.get("cap_add") == CAPABILITIES,
+            "Restore the explicit default capabilities required for sudo")
+    require("security_opt" not in runner,
+            "no-new-privileges blocks sudo's setuid transition")
     for key in ("privileged", "volumes", "ports", "container_name", "env_file",
                 "networks", "network_mode", "pid", "devices", "build", "deploy"):
         require(key not in runner, f"Unexpected unsafe or shared service setting: {key}")
