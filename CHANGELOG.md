@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Installs `libatomic1` so Node.js 26 toolchains installed by
+  `actions/setup-node` can execute on the runner.
+
 ## v0.3.3 — 26 December 2026
 
 - Updates Actions Runner to 2.339.1 and the embedded Node runtime to 24.24.0,

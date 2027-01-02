@@ -127,6 +127,8 @@ Default shell `node` uses `/actions-runner/externals/node24/bin/node`. Startup
 rejects a missing slot, another default path or Node24 below 24.24.0. JavaScript
 action runtime selection is controlled separately by GitHub. Prefer Node24 actions;
 use `actions/setup-node` with an explicit version for npm or a build runtime.
+The image includes `libatomic1`, so newer Node releases such as Node 26 can run
+after `actions/setup-node` installs them.
 
 ## Operation
 

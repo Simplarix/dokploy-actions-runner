@@ -64,7 +64,7 @@ LABEL org.opencontainers.image.source="https://github.com/Simplarix/dokploy-acti
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl git jq libgcc-s1 libgssapi-krb5-2 \
+        ca-certificates curl git jq libatomic1 libgcc-s1 libgssapi-krb5-2 \
         libicu74 liblttng-ust1t64 libssl3t64 libstdc++6 procps python3 tini \
         unzip xz-utils zip zlib1g \
     && rm -rf /var/lib/apt/lists/* \

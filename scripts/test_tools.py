@@ -12,7 +12,9 @@ GO_BUILD_IMAGE = re.compile(
 )
 
 PROBE = r'''
-import hashlib, io, json, pathlib, subprocess, sys, tarfile, tempfile
+import ctypes, hashlib, io, json, pathlib, subprocess, sys, tarfile, tempfile
+
+ctypes.CDLL('libatomic.so.1')
 
 def run(*args, **kwargs):
     result = subprocess.run(args, capture_output=True, **kwargs)

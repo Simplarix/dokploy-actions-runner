@@ -43,11 +43,13 @@ build-time runtime version. GitHub selects JavaScript action runtimes separately
 and routes legacy Node20 declarations to Node24. The current image includes
 only the Node24 Linux executable.
 
-The image still has scanner findings in other components. The
-[maintenance guide](docs/MAINTENANCE.md#reviewed-baseline) documents the scan
-and verified runtime. Runner self-updates are disabled to preserve the image's
-runtime. Rebuild and redeploy for Runner, Node, Git LFS, or Ubuntu security fixes.
-The startup gate runs at process startup and does not police running jobs.
+The image installs `libatomic1` so newer Node.js releases, including Node 26,
+can run when installed by `actions/setup-node`. The image still has scanner
+findings in other components. The [maintenance guide](docs/MAINTENANCE.md#reviewed-baseline)
+documents the scan and verified runtime. Runner self-updates are disabled to
+preserve the image's runtime. Rebuild and redeploy for Runner, Node, Git LFS or
+Ubuntu security fixes. The startup gate runs at process startup and does not
+police running jobs.
 
 ## Reporting
 
