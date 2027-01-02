@@ -65,9 +65,12 @@ RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl git jq libgcc-s1 libgssapi-krb5-2 \
-        libicu74 liblttng-ust1t64 libssl3t64 libstdc++6 procps python3 tini \
+        libicu74 liblttng-ust1t64 libssl3t64 libstdc++6 procps python3 sudo tini \
         unzip xz-utils zip zlib1g \
     && rm -rf /var/lib/apt/lists/* \
+    && printf '%s\n' 'runner ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/runner \
+    && chmod 0440 /etc/sudoers.d/runner \
+    && visudo -cf /etc/sudoers.d/runner \
     && useradd --create-home --uid 1001 --shell /bin/bash runner \
     && install -d -o runner -g runner /actions-runner /_work /opt/hostedtoolcache
 

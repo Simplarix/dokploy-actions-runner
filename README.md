@@ -10,8 +10,8 @@ repository or organization runner using the [image built by this project](image/
 
 - Ubuntu 24.04, Runner **2.339.1**, pinned to a multi-architecture image digest.
 - Native `linux/amd64` and `linux/arm64`; default shell Node **24.24.0**.
-- Non-root, all capabilities dropped, `no-new-privileges` enabled.
-- No privileged mode, Docker socket, host mounts or published ports.
+- Non-root with passwordless `sudo` available to jobs inside the container.
+- Explicit default container capabilities, no privileged mode, Docker socket, host mounts or published ports.
 
 Use with trusted workflows on **GitHub.com** in Dokploy **Compose** mode.
 Docker/container actions, service containers, Docker builds, Enterprise Server,
@@ -128,6 +128,10 @@ rejects a missing slot, another default path or Node24 below 24.24.0. JavaScript
 action runtime selection is controlled separately by GitHub. Prefer Node24 actions;
 use `actions/setup-node` with an explicit version for npm or a build runtime.
 
+Jobs can use passwordless `sudo` for in-container administration such as
+installing packages with `apt-get`. Sudo grants root inside this container only;
+it does not add host access, Docker socket access or extra capabilities.
+
 ## Operation
 
 The image entrypoint obtains fresh tokens, replaces registration under the
@@ -171,7 +175,8 @@ Your shell's variables override `.env`; clear stale runner variables first.
 | Compose/startup rejects configuration | Fill required Environment values; clear the unused target; follow the reported format; keep the explicit environment mapping and `$$` escapes |
 | Registration returns 401/403/404 | PAT expiry, target admin access, resource selection, org approval/SSO and runner policy |
 | Group missing or jobs remain queued | Group must exist and allow the repository; all job labels must match; runner must be online and idle |
-| Docker or sudo operations fail | Unsupported by the security defaults; use shell/JavaScript actions and user/tool-cache installs |
+| Docker operations fail | Unsupported by the security defaults; use shell/JavaScript actions and user/tool-cache installs |
+| A `sudo` command fails | Use `sudo -n`; only in-container capabilities are available, so host-level or Docker daemon operations remain unsupported |
 | Runner disconnects or leaves an Offline entry | Check duplicate names, outbound DNS/HTTPS, PAT validity and graceful cleanup |
 | Runtime gate fails | Update the image and template to a reviewed release |
 

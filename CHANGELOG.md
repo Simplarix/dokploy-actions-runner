@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Adds passwordless `sudo` for the `runner` account and explicitly restores
+  Docker's default container capabilities while keeping non-root startup,
+  dropped capabilities and no host, Docker socket or privileged access.
+
 ## v0.3.3 — 26 December 2026
 
 - Updates Actions Runner to 2.339.1 and the embedded Node runtime to 24.24.0,

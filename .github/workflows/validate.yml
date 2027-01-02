@@ -76,7 +76,8 @@ jobs:
           test "$(command -v node)" = /actions-runner/externals/node24/bin/node
           test "$(/actions-runner/bin/Runner.Listener --version)" = 2.339.1
           test "$(awk '/^CapEff:/ {print $2}' /proc/self/status)" = 0000000000000000
-          test "$(awk '/^NoNewPrivs:/ {print $2}' /proc/self/status)" = 1
+          test "$(awk '/^NoNewPrivs:/ {print $2}' /proc/self/status)" = 0
+          test "$(sudo -n id -u)" = 0
           printf 'Runner %s; architecture %s; default Node %s\n' "$RUNNER_NAME" "$RUNNER_ARCH" "$(node --version)"
       - name: Explicit Node24 action including main/post handlers
         uses: ./tests/actions/node24

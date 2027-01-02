@@ -7,10 +7,17 @@ fork and `pull_request_target` code can compromise a self-hosted runner; see
 
 ## Container and job boundary
 
-The runner uses a non-root account, drops all capabilities and enables
-`no-new-privileges`. There is no privileged mode, Docker socket, host mount,
-inbound port or host networking. The root filesystem stays writable for
-registration and user-level tooling.
+The runner starts as a non-root account and drops all capabilities before
+explicitly restoring Docker's default capability set. The `runner` account has
+passwordless `sudo`, which grants root inside the container; `no-new-privileges`
+is therefore not enabled because it would block sudo's setuid transition. There
+is still no privileged mode, Docker socket, host mount, inbound port or host
+networking. The root filesystem stays writable for registration, user-level
+tooling and in-container administration such as `apt-get`.
+
+Sudo lets any job modify container files, runner binaries and future credential
+handling in this container. Restrict runner access to trusted workflows and
+repositories, and do not treat sudo as host-level access.
 
 Jobs share the same account, workspace and tool cache over time. A container is
 not a VM or a per-job isolation boundary. Separate trust domains onto dedicated
@@ -46,7 +53,7 @@ only the Node24 Linux executable.
 The image still has scanner findings in other components. The
 [maintenance guide](docs/MAINTENANCE.md#reviewed-baseline) documents the scan
 and verified runtime. Runner self-updates are disabled to preserve the image's
-runtime. Rebuild and redeploy for Runner, Node, Git LFS, or Ubuntu security fixes.
+runtime. Rebuild and redeploy for Runner, Node, Git LFS, sudo or Ubuntu security fixes.
 The startup gate runs at process startup and does not police running jobs.
 
 ## Reporting

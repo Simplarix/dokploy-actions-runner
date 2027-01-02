@@ -109,7 +109,9 @@ python scripts/runtime_inventory.py --platform "$platform" --image "$candidate"
 ```
 
 The validation workflow builds the candidate and exercises the existing Dokploy
-configuration with mock registration and shutdown on both architectures. With
+configuration with mock registration and shutdown on both architectures. The
+offline tool probe checks the sudoers policy, and the container lifecycle test
+verifies passwordless `sudo` with the restored capabilities. With
 both local candidates built and the reviewed workflow pushed, run real jobs with
 `python scripts/live_smoke.py --candidate --repo OWNER/REPO --ref BRANCH --output local/live.json`.
 Scan both candidate manifests before publishing the tested build to GHCR. Set `init: true`

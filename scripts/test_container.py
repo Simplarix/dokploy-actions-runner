@@ -86,7 +86,10 @@ test "$(id -u)" != 0
 test -z "${ACCESS_TOKEN:-}"
 test "$(node --version)" = "$(cat /etc/runner-node-version)"
 test ! -S /var/run/docker.sock
+test "$(sudo -n id -u)" = 0
 touch /_work/writable
+sudo -n chown root:root /_work/writable
+sudo -n chown runner:runner /_work/writable
 touch /opt/hostedtoolcache/writable
 printf 'listening\\n' >> /_work/test-events
 trap 'exit 0' TERM INT
@@ -192,8 +195,9 @@ def scenario(scope, platform, candidate_image):
                   "Final graceful stop did not deregister")
             logs = dc("logs", "--no-color")
             check(FIXTURE["ACCESS_TOKEN"] not in logs, "PAT leaked to container logs")
-            print(f"{scope}: non-root startup, routing arguments, .env injection, token un-export, "
-                  "liveness, automatic restart, graceful restart/stop and SIGKILL recovery: OK (mock GitHub)")
+            print(f"{scope}: non-root startup, sudo support, routing arguments, .env injection, "
+                  "token un-export, liveness, automatic restart, graceful restart/stop and SIGKILL recovery: "
+                  "OK (mock GitHub)")
         finally:
             dc("down", "--timeout", "10", "--remove-orphans")
 

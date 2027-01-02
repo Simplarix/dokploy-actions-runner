@@ -12,7 +12,10 @@ GO_BUILD_IMAGE = re.compile(
 )
 
 PROBE = r'''
-import hashlib, io, json, pathlib, subprocess, sys, tarfile, tempfile
+import hashlib, io, json, pathlib, stat, subprocess, sys, tarfile, tempfile
+
+sudoers = pathlib.Path('/etc/sudoers.d/runner')
+assert sudoers.is_file() and stat.S_IMODE(sudoers.stat().st_mode) == 0o440, 'Runner sudoers policy missing or unsafe'
 
 def run(*args, **kwargs):
     result = subprocess.run(args, capture_output=True, **kwargs)
